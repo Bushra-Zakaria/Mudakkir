@@ -544,7 +544,7 @@ function setupFirebase(){
 function initFirebase(){
   if(!fbConfig)return;
   const{pid,key,uid}=fbConfig;
-  fbConfig._url='https://'+pid+'-default-rtdb.asia-southeast1.firebasedatabase.app/mudakkir/'+uid+'.json?auth='+key;
+  fbConfig._url='https://'+pid+'-default-rtdb.asia-southeast1.firebasedatabase.app/mudakkir/'+uid+'.json';
   syncActive=true;
   updateSyncBadge('ok','\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0641\u0639\u0627\u0644\u0629');
   document.getElementById('fbsetup').style.display='none';
@@ -564,7 +564,7 @@ function pushToFB(){
 
 function pullFromFB(){
   if(!syncActive||!fbConfig._url)return;
-  fetch(fbConfig._url+'&t='+Date.now())
+  fetch(fbConfig._url+'?t='+Date.now())
     .then(r=>r.json())
     .then(data=>{
       if(data&&data.ver!==undefined){
@@ -1559,10 +1559,22 @@ function pushAttToFB(){
 
 function pullAttFromFB(){
   if(!syncActive||!fbConfig._url)return;
-  const attUrl=fbConfig._url.replace('.json','/attachments.json')+'&t='+Date.now();
+  const attUrl=fbConfig._url.replace('.json','/attachments.json')+'?t='+Date.now();
   fetch(attUrl).then(r=>r.json()).then(data=>{
-    if(data&&typeof data==='object'){
-      attachments=data;ss('mz4_att',attachments);
+    if(data&&typeof data==='object'&&Object.keys(data).length>0){
+      // Merge: keep local attachments, add remote ones
+      const merged=Object.assign({},attachments,data);
+      // For each key, keep the one with more attachments
+      Object.keys(data).forEach(k=>{
+        const local=attachments[k]||[];
+        const remote=data[k]||[];
+        merged[k]=remote.length>=local.length?remote:local;
+      });
+      attachments=merged;
+      ss('mz4_att',attachments);
+    } else if(!data||data===null){
+      // Remote is empty - push local to remote to restore
+      if(Object.keys(attachments).length>0)pushAttToFB();
     }
   }).catch(()=>{});
 }

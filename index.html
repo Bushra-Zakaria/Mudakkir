@@ -500,7 +500,30 @@ input:focus,select:focus{border-color:var(--pr)}
 
 <script>
 /* mudakkir-app v1780991148 */
-let attachments=gs('mz4_att',{});// {itemType_itemId: [{id,name,size,type,data,date}]}
+let attachments=gs('mz4_att',{});
+let attDel=gs('mz4_attdel',[]);
+function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open('mudakkir_db',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});}
+function idbSet(k,v){return idbOpen().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>rej(t.error);})).catch(()=>false);}
+function idbGet(k){return idbOpen().then(db=>new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);})).catch(()=>undefined);}
+function mergeAtt(a,b){
+  const out={};
+  [a||{},b||{}].forEach(src=>Object.keys(src).forEach(k=>{
+    const list=Array.isArray(src[k])?src[k]:Object.values(src[k]||{});
+    out[k]=out[k]||[];
+    list.forEach(x=>{if(x&&x.id&&!attDel.includes(x.id)&&!out[k].some(y=>y.id===x.id))out[k].push(x);});
+  }));
+  return out;
+}
+function persistAtt(){
+  try{localStorage.setItem('mz4_att',JSON.stringify(attachments));}catch(e){}
+  ss('mz4_attdel',attDel);
+  return idbSet('att',attachments);
+}
+idbGet('att').then(v=>{
+  if(v){attachments=mergeAtt(attachments,v);}
+  persistAtt();
+  if(typeof renderAll==='function'){try{renderAll();}catch(e){}}
+});// {itemType_itemId: [{id,name,size,type,data,date}]}
 function getAttKey(type,id){return type+'_'+id;}
 function getAttCount(type,id){
   const key=getAttKey(type,id);
@@ -758,9 +781,7 @@ function renderReportPreview(){
             <span class="badge bm">${tl}</span>
             <span class="badge" style="background:var(--bg);color:var(--mu)">${st}</span>
             ${m.date?`<span class="ttime"><i class="ti ti-calendar" style="font-size:11px"></i>${fd(m.date)}${m.time?' - '+m.time:''}</span>`:''}
-            ${m.location?`<span class="ttime"><i class="ti ti-map-pin" style="font-size:11px"></i>${m.location}</span>`:''}
           </div>
-          ${m.decisions?`<div style="font-size:11px;color:var(--mu);margin-top:4px;padding:5px 8px;background:var(--ok-l);border-radius:var(--rs);border-right:2px solid var(--ok)">\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a: ${m.decisions}</div>`:''}
         </div>
       </div>`;}).join('');
     html+='</div>';
@@ -815,12 +836,7 @@ function buildFullHTML(){
           <span style="font-size:11px;background:${m.status==='done'?'#E1F5EE':'#F8F7FF'};color:${m.status==='done'?'#1D9E75':'#6b6880'};padding:2px 7px;border-radius:99px;font-weight:500">${st}</span>
         </div>
         ${m.date?`<div style="font-size:12px;color:#6b6880;margin-top:4px">\u0627\u0644\u062a\u0627\u0631\u064a\u062e: ${fd(m.date)}${m.time?' - '+m.time:''}${m.duration?' ('+m.duration+' \u062f\u0642\u064a\u0642\u0629)':''}</div>`:''}
-        ${m.location?`<div style="font-size:12px;color:#6b6880">\u0627\u0644\u0645\u0643\u0627\u0646: ${m.location}</div>`:''}
         ${m.organizer?`<div style="font-size:12px;color:#6b6880">\u0627\u0644\u0645\u0646\u0638\u0645: ${m.organizer}</div>`:''}
-        ${m.attendees?`<div style="font-size:12px;color:#6b6880">\u0627\u0644\u062d\u0636\u0648\u0631: ${m.attendees}</div>`:''}
-        ${m.agenda?`<div style="font-size:12px;margin-top:6px;padding:7px 10px;background:#F8F7FF;border-radius:6px;border-right:3px solid #378ADD"><strong>\u062c\u062f\u0648\u0644 \u0627\u0644\u0627\u0639\u0645\u0627\u0644:</strong><br>${m.agenda.replace(/\n/g,'<br>')}</div>`:''}
-        ${m.decisions?`<div style="font-size:12px;margin-top:6px;padding:7px 10px;background:#E1F5EE;border-radius:6px;border-right:3px solid #1D9E75"><strong>\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a:</strong><br>${m.decisions.replace(/\n/g,'<br>')}</div>`:''}
-        ${m.nextActions?`<div style="font-size:12px;margin-top:6px;padding:7px 10px;background:#EEEDFE;border-radius:6px;border-right:3px solid #6C63FF"><strong>\u0627\u0644\u0627\u062c\u0631\u0627\u0621\u0627\u062a \u0627\u0644\u062a\u0627\u0644\u064a\u0629:</strong><br>${m.nextActions.replace(/\n/g,'<br>')}</div>`:''}
       </div>`;
     });
   }
@@ -1380,13 +1396,8 @@ function mcCard(m){
       </div>
     </div>
     <div class="mc-body">
-      ${m.location?`<div class="mc-row"><i class="ti ti-map-pin"></i><div><span style="color:var(--mu);font-size:11px">\u0627\u0644\u0645\u0643\u0627\u0646: </span><span class="mc-row-val">${m.location}</span></div></div>`:''}
       ${m.organizer?`<div class="mc-row"><i class="ti ti-user-check"></i><div><span style="color:var(--mu);font-size:11px">\u0627\u0644\u0645\u0646\u0638\u0645: </span><span class="mc-row-val">${m.organizer}</span></div></div>`:''}
-      ${attendees.length?`<div class="mc-row"><i class="ti ti-users"></i><div><span style="color:var(--mu);font-size:11px">\u0627\u0644\u062d\u0636\u0648\u0631: </span><span class="mc-row-val">${attendees.map(a=>`<span style="display:inline-block;background:var(--pr-l);color:var(--pr-d);border-radius:var(--rf);padding:1px 7px;font-size:10px;margin:1px">${a}</span>`).join('')}</span></div></div>`:''}
-      ${m.agenda?`<div class="mc-row"><i class="ti ti-list"></i><div><span style="color:var(--mu);font-size:11px">\u062c\u062f\u0648\u0644 \u0627\u0644\u0627\u0639\u0645\u0627\u0644: </span><div class="mc-row-val" style="margin-top:3px;padding:8px;background:var(--bg);border-radius:var(--rs);border-right:3px solid var(--in)">${m.agenda.replace(/\n/g,'<br>')}</div></div></div>`:''}
       ${m.notes?`<div class="mc-row"><i class="ti ti-notes"></i><div><span style="color:var(--mu);font-size:11px">\u0645\u0644\u0627\u062d\u0638\u0627\u062a / \u0645\u062d\u0636\u0631: </span><div class="mc-row-val" style="margin-top:3px;padding:8px;background:var(--bg);border-radius:var(--rs)">${m.notes.replace(/\n/g,'<br>')}</div></div></div>`:''}
-      ${m.decisions?`<div class="mc-row"><i class="ti ti-circle-check" style="color:var(--ok)"></i><div><span style="color:var(--mu);font-size:11px">\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a: </span><div class="mc-row-val" style="margin-top:3px;padding:8px;background:var(--ok-l);border-radius:var(--rs);border-right:3px solid var(--ok)">${m.decisions.replace(/\n/g,'<br>')}</div></div></div>`:''}
-      ${m.nextActions?`<div class="mc-row"><i class="ti ti-arrow-right" style="color:var(--pr)"></i><div><span style="color:var(--mu);font-size:11px">\u0627\u0644\u0627\u062c\u0631\u0627\u0621\u0627\u062a \u0627\u0644\u062a\u0627\u0644\u064a\u0629: </span><div class="mc-row-val" style="margin-top:3px;padding:8px;background:var(--pr-l);border-radius:var(--rs)">${m.nextActions.replace(/\n/g,'<br>')}</div></div></div>`:''}
     </div>
     <div class="mc-actions">
       ${!isDone?`<button class="mc-btn done-btn" onclick="tglMeeting(${m.id})"><i class="ti ti-check"></i>\u062a\u0645 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639</button>`:`<button class="mc-btn" onclick="tglMeeting(${m.id})"><i class="ti ti-refresh"></i>\u0627\u0639\u0627\u062f\u0629 \u062a\u0641\u0639\u064a\u0644</button>`}
@@ -1508,15 +1519,10 @@ function openAddMeeting(editId=null){
       <div class="fg" style="flex:1"><label class="fl">\u0627\u0644\u0648\u0642\u062a</label><input type="time" id="m_time" value="${m?m.time:'09:00'}"></div>
     </div>
     <div class="fr">
-      <div class="fg" style="flex:1"><label class="fl">\u0627\u0644\u0645\u0643\u0627\u0646 / \u0627\u0644\u0631\u0627\u0628\u0637</label><input type="text" id="m_location" value="${m?m.location||'':''}" placeholder="\u0642\u0627\u0639\u0629 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639\u0627\u062a / Teams / Zoom"></div>
       <div class="fg" style="flex:1"><label class="fl">\u0627\u0644\u0645\u062f\u0629 (\u0628\u0627\u0644\u062f\u0642\u0627\u0626\u0642)</label><input type="text" id="m_duration" value="${m?m.duration||'':''}" placeholder="60"></div>
     </div>
     <div class="fg"><label class="fl">\u0645\u0646\u0638\u0645 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639 / \u0627\u0644\u0631\u0626\u064a\u0633</label><input type="text" id="m_organizer" value="${m?m.organizer||'':''}" placeholder="\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0638\u0645"></div>
-    <div class="fg"><label class="fl">\u0627\u0644\u062d\u0636\u0648\u0631 (\u0627\u0641\u0635\u0644 \u0628\u0640 \u060c)</label><input type="text" id="m_attendees" value="${m?m.attendees||'':''}" placeholder="\u0623\u062d\u0645\u062f\u060c \u0633\u0627\u0631\u0629\u060c \u0645\u062d\u0645\u062f"></div>
-    <div class="fg"><label class="fl">\u062c\u062f\u0648\u0644 \u0627\u0644\u0623\u0639\u0645\u0627\u0644</label><textarea id="m_agenda" style="min-height:70px" placeholder="1. \u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645&#10;2. \u0645\u0646\u0627\u0642\u0634\u0629 \u0627\u0644\u062e\u0637\u0629&#10;3. \u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u0645\u0647\u0627\u0645">${m?m.agenda||'':''}</textarea></div>
     <div class="fg"><label class="fl">\u0645\u0644\u0627\u062d\u0638\u0627\u062a / \u0645\u062d\u0636\u0631 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639</label><textarea id="m_notes" style="min-height:70px" placeholder="\u0645\u0627 \u062a\u0645 \u0645\u0646\u0627\u0642\u0634\u062a\u0647...">${m?m.notes||'':''}</textarea></div>
-    <div class="fg"><label class="fl">\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a \u0627\u0644\u0645\u062a\u062e\u0630\u0629</label><textarea id="m_decisions" style="min-height:60px" placeholder="\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a \u0627\u0644\u062a\u064a \u062a\u0645 \u0627\u0644\u0627\u062a\u0641\u0627\u0642 \u0639\u0644\u064a\u0647\u0627...">${m?m.decisions||'':''}</textarea></div>
-    <div class="fg"><label class="fl">\u0627\u0644\u0625\u062c\u0631\u0627\u0621\u0627\u062a \u0627\u0644\u062a\u0627\u0644\u064a\u0629</label><textarea id="m_nextActions" style="min-height:60px" placeholder="\u0627\u0644\u0645\u0647\u0627\u0645 \u0648\u0627\u0644\u0625\u062c\u0631\u0627\u0621\u0627\u062a \u0628\u0639\u062f \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639...">${m?m.nextActions||'':''}</textarea></div>
     <button class="bp" onclick="${m?'saveMeeting('+editId+')':'saveMeeting()'}" style="background:var(--in)">${m?'\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a':'\u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639'}</button>
     <button class="bs2" onclick="closeM()">\u0625\u0644\u063a\u0627\u0621</button>
   </div></div>`);
@@ -1532,14 +1538,9 @@ function saveMeeting(editId=null){
     status:document.getElementById('m_status').value,
     date:document.getElementById('m_date').value,
     time:document.getElementById('m_time').value,
-    location:document.getElementById('m_location').value.trim(),
     duration:document.getElementById('m_duration').value.trim(),
     organizer:document.getElementById('m_organizer').value.trim(),
-    attendees:document.getElementById('m_attendees').value.trim(),
-    agenda:document.getElementById('m_agenda').value.trim(),
     notes:document.getElementById('m_notes').value.trim(),
-    decisions:document.getElementById('m_decisions').value.trim(),
-    nextActions:document.getElementById('m_nextActions').value.trim(),
   };
   if(editId){
     const m=meetings.find(m=>m.id===editId);if(!m)return;
@@ -1564,12 +1565,7 @@ function shareMeetingWA(id){
   if(!contacts.length){toast('\u0623\u0636\u0641 \u062c\u0647\u0629 \u0627\u062a\u0635\u0627\u0644 \u0623\u0648\u0644\u0627\u064b');return;}
   const tl=mtypeLabels[m.mtype]||'\u0627\u062c\u062a\u0645\u0627\u0639';
   let msg=`* ${m.title} *\n- \u0627\u0644\u0646\u0648\u0639: ${tl}\n- \u0627\u0644\u062a\u0627\u0631\u064a\u062e: ${fd(m.date)}${m.time?' - '+m.time:''}${m.duration?' ('+m.duration+' \u062f\u0642\u064a\u0642\u0629)':''}`;
-  if(m.location)msg+=`\n- \u0627\u0644\u0645\u0643\u0627\u0646: ${m.location}`;
   if(m.organizer)msg+=`\n- \u0627\u0644\u0645\u0646\u0638\u0645: ${m.organizer}`;
-  if(m.attendees)msg+=`\n- \u0627\u0644\u062d\u0636\u0648\u0631: ${m.attendees}`;
-  if(m.agenda)msg+=`\n\n\u062c\u062f\u0648\u0644 \u0627\u0644\u0627\u0639\u0645\u0627\u0644:\n${m.agenda}`;
-  if(m.decisions)msg+=`\n\n\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062a:\n${m.decisions}`;
-  if(m.nextActions)msg+=`\n\n\u0627\u0644\u0627\u062c\u0631\u0627\u0621\u0627\u062a \u0627\u0644\u062a\u0627\u0644\u064a\u0629:\n${m.nextActions}`;
   msg+='\n\n-- \u0645\u0630\u0643\u0631';
   showContactPicker(msg);
 }
@@ -1577,36 +1573,33 @@ function shareMeetingWA(id){
 // ─── ATTACHMENTS ──────────────────────────────────────────────────────────
 
 function saveAttachments(){
-  ss('mz4_att',attachments);
+  persistAtt();
   if(syncActive)pushAttToFB();
 }
 
+function attUrl(){return fbConfig&&(fbConfig._attUrl||(fbConfig._url&&fbConfig._url.replace('.json','_att.json')));}
+
 function pushAttToFB(){
-  if(!syncActive||!fbConfig._url)return;
-  const attUrl=fbConfig._url.replace('.json','/attachments.json');
-  fetch(attUrl,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(attachments)})
+  if(!syncActive||!attUrl())return;
+  fetch(attUrl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(attachments)})
     .catch(()=>{});
 }
 
 function pullAttFromFB(){
-  if(!syncActive||!fbConfig._url)return;
-  const attUrl=fbConfig._url.replace('.json','/attachments.json')+'?t='+Date.now();
-  fetch(attUrl).then(r=>r.json()).then(data=>{
-    if(data&&typeof data==='object'&&Object.keys(data).length>0){
-      // Merge: keep local attachments, add remote ones
-      const merged=Object.assign({},attachments,data);
-      // For each key, keep the one with more attachments
-      Object.keys(data).forEach(k=>{
-        const local=attachments[k]||[];
-        const remote=data[k]||[];
-        merged[k]=remote.length>=local.length?remote:local;
-      });
-      attachments=merged;
-      ss('mz4_att',attachments);
-    } else if(!data||data===null){
-      // Remote is empty - push local to remote to restore
-      if(Object.keys(attachments).length>0)pushAttToFB();
-    }
+  if(!syncActive||!attUrl())return;
+  const old=fbConfig._url.replace('.json','/attachments.json');
+  Promise.all([
+    fetch(attUrl()+'?t='+Date.now()).then(r=>r.json()).catch(()=>null),
+    fetch(old+'?t='+Date.now()).then(r=>r.json()).catch(()=>null)
+  ]).then(([data,legacy])=>{
+    const before=JSON.stringify(Object.keys(attachments).map(k=>(attachments[k]||[]).length));
+    let m=mergeAtt(attachments,data&&typeof data==='object'?data:{});
+    if(legacy&&typeof legacy==='object')m=mergeAtt(m,legacy);
+    attachments=m;
+    persistAtt();
+    // always push merged result up so nothing is lost on either side
+    if(Object.keys(attachments).length>0)pushAttToFB();
+    if(before!==JSON.stringify(Object.keys(attachments).map(k=>(attachments[k]||[]).length))){try{renderAll();}catch(e){}}
   }).catch(()=>{});
 }
 
@@ -1730,6 +1723,7 @@ function downloadAtt(attId,key){
 
 function deleteAtt(attId,key){
   if(!confirm('\u0647\u0644 \u062a\u0631\u064a\u062f \u062d\u0630\u0641 \u0647\u0630\u0627 \u0627\u0644\u0645\u0631\u0641\u0642\u061f'))return;
+  attDel.push(attId);
   attachments[key]=(attachments[key]||[]).filter(a=>a.id!==attId);
   saveAttachments();
   const el=document.getElementById('att-'+attId);

@@ -837,6 +837,7 @@ function buildFullHTML(){
         </div>
         ${m.date?`<div style="font-size:12px;color:#6b6880;margin-top:4px">\u0627\u0644\u062a\u0627\u0631\u064a\u062e: ${fd(m.date)}${m.time?' - '+m.time:''}${m.duration?' ('+m.duration+' \u062f\u0642\u064a\u0642\u0629)':''}</div>`:''}
         ${m.organizer?`<div style="font-size:12px;color:#6b6880">\u0627\u0644\u0645\u0646\u0638\u0645: ${m.organizer}</div>`:''}
+        ${m.notes?`<div style="font-size:12px;margin-top:6px;padding:7px 10px;background:#F8F7FF;border-radius:6px;border-right:3px solid #378ADD;white-space:pre-wrap"><strong>\u0645\u062d\u0636\u0631 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639:</strong> ${m.notes}</div>`:''}
       </div>`;
     });
   }
@@ -1566,6 +1567,7 @@ function shareMeetingWA(id){
   const tl=mtypeLabels[m.mtype]||'\u0627\u062c\u062a\u0645\u0627\u0639';
   let msg=`* ${m.title} *\n- \u0627\u0644\u0646\u0648\u0639: ${tl}\n- \u0627\u0644\u062a\u0627\u0631\u064a\u062e: ${fd(m.date)}${m.time?' - '+m.time:''}${m.duration?' ('+m.duration+' \u062f\u0642\u064a\u0642\u0629)':''}`;
   if(m.organizer)msg+=`\n- \u0627\u0644\u0645\u0646\u0638\u0645: ${m.organizer}`;
+  if(m.notes)msg+=`\n\n\u0645\u062d\u0636\u0631 \u0627\u0644\u0627\u062c\u062a\u0645\u0627\u0639:\n${m.notes}`;
   msg+='\n\n-- \u0645\u0630\u0643\u0631';
   showContactPicker(msg);
 }
